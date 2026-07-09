@@ -1,0 +1,127 @@
+{
+  "_comment": "Real broadcast data captured from data/programs/2026-07-09.json (GCS) with matched movie overviews from data/movies-min.json. Each case carries an 'expected_matched' verdict for regression assertion. 'description' and 'overview' are stored full-length; the test truncates them to 100 chars to mirror the live pipeline (fetch_active_programs.py:178-180).",
+
+  "cases": [
+    {
+      "expected_matched": false,
+      "note": "FALSE POSITIVE: TV airs Kore-eda's 'Monster' (Japan, 2022); matched to Charlize Theron's 'Monster' (2003).",
+      "time": "14:00",
+      "channel": "BNT",
+      "channel_id": "bnt",
+      "tv_title": "Чудовище",
+      "description": "Япония, 2022. Къде се крие чудовището всеки ден... Деца, родители, учители - всеки крие своята истина.",
+      "title": "Monster",
+      "year": "2003",
+      "overview": "In 1989, prostitute Aileen Wuornos befriends and enters a relationship with a young woman named Selby."
+    },
+    {
+      "expected_matched": false,
+      "note": "FALSE POSITIVE: TV airs live-action 'The Little Mermaid' (2018); matched to Disney animated (1989).",
+      "time": "12:55",
+      "channel": "FilmBox Stars",
+      "channel_id": "filmbox-stars",
+      "tv_title": "Малката русалка",
+      "description": "САЩ, 2018. Режисьор: Blake Harris. В ролите: Poppy Drayton, William Moseley.",
+      "title": "The Little Mermaid",
+      "year": "1989",
+      "overview": "This colorful adventure tells the story of an impetuous mermaid princess named Ariel who falls in love."
+    },
+    {
+      "expected_matched": false,
+      "note": "FALSE POSITIVE: TV airs Jordan Peele's 'Nope' (2022); matched to Chilean 'No' (2012).",
+      "time": "01:50",
+      "channel": "HBO",
+      "channel_id": "hbo",
+      "tv_title": "Не!",
+      "description": "САЩ, 2022. Режисьор: Джордан Пийл. В ролите: Даниел Калуя, Кики Палмър.",
+      "title": "No",
+      "year": "2012",
+      "overview": "In 1988, Chilean military dictator Augusto Pinochet is forced to call a plebiscite on his presidency."
+    },
+    {
+      "expected_matched": false,
+      "note": "FALSE POSITIVE: TV airs Reitman's 'The Front Runner' (2018, Hugh Jackman); matched to 'The Candidate' (1972).",
+      "time": "10:05",
+      "channel": "HBO 2",
+      "channel_id": "hbo-comedy",
+      "tv_title": "Кандидатът",
+      "description": "САЩ, 2018. Режисьор: Джейсън Райтмън. В ролите: Хю Джакман, Вера Фармига.",
+      "title": "The Candidate",
+      "year": "1972",
+      "overview": "Bill McKay is a candidate for the U.S. Senate from California. He has no hope of winning."
+    },
+    {
+      "expected_matched": false,
+      "note": "FALSE POSITIVE: TV airs Neil Marshall's horror 'The Cave' (2005); matched to Syrian documentary 'The Cave' (2019).",
+      "time": "00:05",
+      "channel": "Viasat Kino",
+      "channel_id": "viasat-kino",
+      "tv_title": "Пещерата",
+      "description": "Обединено кралство, 2005. Режисьор: Neil Marshall. В ролите: Alex Reid.",
+      "title": "The Cave",
+      "year": "2019",
+      "overview": "Deep beneath the surface in the Syrian province of Ghouta, a group of female doctors run a field hospital."
+    },
+    {
+      "expected_matched": false,
+      "note": "FALSE POSITIVE: TV airs French 'Intouchables' (2011, Cluzet/Sy); matched to De Palma's 'The Untouchables' (1987).",
+      "time": "21:00",
+      "channel": "bTV Cinema",
+      "channel_id": "btv-cinema",
+      "tv_title": "Недосегаемите",
+      "description": "2011. В ролите: Франсоа Клюзе, Омар Си, Ан Льо Ни, Одри Фльоро, Клотилд Моле.",
+      "title": "The Untouchables",
+      "year": "1987",
+      "overview": "Elliot Ness, an ambitious prohibition agent, is determined to take down Al Capone."
+    },
+
+    {
+      "expected_matched": true,
+      "note": "TRUE MATCH: 'Jaws' (1975), year and plot align.",
+      "time": "23:00",
+      "channel": "AMC",
+      "channel_id": "amc",
+      "tv_title": "Челюсти",
+      "description": "Ужаси, САЩ, 1975. Филмът 'Челюсти' разказва за малък крайбрежен град, нападнат от акула.",
+      "title": "Jaws",
+      "year": "1975",
+      "overview": "When the seaside community of Amity finds itself under attack by a dangerous great white shark."
+    },
+    {
+      "expected_matched": true,
+      "note": "TRUE MATCH: 'Arrival' (2016, Villeneuve/Amy Adams).",
+      "time": "18:35",
+      "channel": "HBO 2",
+      "channel_id": "hbo-comedy",
+      "tv_title": "Първи контакт",
+      "description": "САЩ, 2016. Режисьор: Дени Вилньов. В ролите: Ейми Адамс, Джеръми Ренър.",
+      "title": "Arrival",
+      "year": "2016",
+      "overview": "Taking place after alien crafts land around the world, an expert linguist is recruited by the military."
+    },
+    {
+      "expected_matched": true,
+      "note": "TRUE MATCH: 'In Bruges' (2008, McDonagh/Farrell).",
+      "time": "05:05",
+      "channel": "Viasat Kino",
+      "channel_id": "viasat-kino",
+      "tv_title": "В Брюж",
+      "description": "САЩ, 2008. Режисьор: Мартин Макдона. В ролите: Колин Фарел, Брендън Глийсън.",
+      "title": "In Bruges",
+      "year": "2008",
+      "overview": "Ray and Ken, two hit men, are in Bruges, Belgium, waiting for their next mission."
+    },
+    {
+      "expected_matched": true,
+      "note": "TRUE MATCH: 'Training Day' (2001, Fuqua/Denzel Washington).",
+      "time": "22:00",
+      "channel": "bTV Action",
+      "channel_id": "btv-action",
+      "tv_title": "Тренировъчен ден",
+      "description": "2001. Режисьор: Антоан Фукуа. В ролите: Дензъл Уошингтън, Итън Хоук.",
+      "title": "Training Day",
+      "year": "2001",
+      "overview": "On his first day on the job as a narcotics officer, a rookie cop works with a rogue detective."
+    }
+  ]
+}

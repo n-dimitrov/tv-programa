@@ -32,6 +32,9 @@ class ActiveChannelFetcher:
         self.oscar_lookup = OscarLookup(storage_provider=self.storage)
         self.channels = self._load_channels()
         self.ai_validate = ai_validate
+        # Token/cost usage from the most recent _call_ai_api call (OpenRouter
+        # "usage" object), or None if no call has succeeded yet.
+        self._last_usage: Optional[Dict] = None
 
     def _load_channels(self) -> List[Dict]:
         """Load channels from tv_channels.json and filter active ones"""
@@ -218,23 +221,35 @@ class ActiveChannelFetcher:
             return False
 
     def _call_ai_api(self, user_prompt: str) -> Optional[str]:
-        """Call the AI API and return the response text"""
-        api_url = os.getenv("AI_API_URL")
+        """Call the AI API (OpenRouter, OpenAI-compatible) and return the response text"""
+        api_url = os.getenv("AI_API_URL", "https://openrouter.ai/api/v1/chat/completions")
         ai_model = os.getenv("AI_MODEL")
-
-        if not api_url:
-            print("ERROR: AI_API_URL not set in environment variables")
-            return None
+        api_key = os.getenv("OPENROUTER_API_KEY")
 
         if not ai_model:
             print("ERROR: AI_MODEL not set in environment variables")
             return None
 
+        if not api_key:
+            print("ERROR: OPENROUTER_API_KEY not set in environment variables")
+            return None
+
+        headers = {
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+        }
         payload = {
             "model": ai_model,
-            "system_prompt": "You are a validation assistant. Return ONLY valid JSON arrays with no additional text.",
-            "user_prompt": user_prompt,
-            "max_tokens": 5000
+            "messages": [
+                {
+                    "role": "system",
+                    "content": "You are a validation assistant. Return ONLY valid JSON arrays with no additional text.",
+                },
+                {"role": "user", "content": user_prompt},
+            ],
+            # Grok 4.x are reasoning models: reasoning tokens count toward this
+            # budget before any output, so keep it generous for large batches.
+            "max_tokens": 8000,
         }
 
         try:
@@ -247,7 +262,7 @@ class ActiveChannelFetcher:
             print(f"Max tokens: {payload['max_tokens']}")
             print(f"{'='*60}\n")
 
-            response = requests.post(api_url, json=payload, timeout=60)
+            response = requests.post(api_url, json=payload, headers=headers, timeout=60)
 
             print(f"Response status: {response.status_code}")
             print(f"Response headers: {dict(response.headers)}")
@@ -256,11 +271,20 @@ class ActiveChannelFetcher:
 
             data = response.json()
 
+            # Record token/cost usage so callers (e.g. tests) can report it.
+            self._last_usage = data.get("usage")
+
             print(f"\nDEBUG: Raw API response keys: {list(data.keys())}")
             print(f"DEBUG: Full raw response:\n{json.dumps(data, ensure_ascii=False, indent=2)}\n")
 
-            # Extract the AI response text (adjust based on actual API response structure)
-            ai_text = data.get("response") or data.get("content") or data.get("text")
+            # Extract the AI response text from the OpenAI/OpenRouter chat completion shape
+            ai_text = None
+            choices = data.get("choices")
+            if choices:
+                ai_text = (choices[0].get("message") or {}).get("content")
+            # Fallback for legacy proxy response shapes
+            if not ai_text:
+                ai_text = data.get("response") or data.get("content") or data.get("text")
 
             if not ai_text:
                 print(f"ERROR: No response text in AI API response: {data}")
@@ -502,8 +526,11 @@ class ActiveChannelFetcher:
             for rf in red_flags:
                 if "year mismatch" in rf.lower():
                     # Extract years from "Year mismatch: TV shows YYYY, database shows YYYY"
+                    # Non-capturing group so findall returns the full 4-digit year,
+                    # not just the "19"/"20" century (which made cross-century
+                    # mismatches like 2018 vs 1989 look like a 1-year difference).
                     import re
-                    years = re.findall(r'\b(19|20)\d{2}\b', rf)
+                    years = re.findall(r'\b(?:19|20)\d{2}\b', rf)
                     if len(years) == 2:
                         year_diff = abs(int(years[0]) - int(years[1]))
                         if year_diff == 1:
