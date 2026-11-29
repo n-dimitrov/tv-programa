@@ -20,6 +20,7 @@ RUN pip install --no-cache-dir -r requirements.txt && \
 COPY app.py .
 COPY storage.py .
 COPY fetch_tv_program.py .
+COPY epg_enrich.py .
 COPY fetch_active_programs.py .
 COPY oscars_lookup.py .
 

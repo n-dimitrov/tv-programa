@@ -13,6 +13,7 @@ from pathlib import Path
 from typing import Any, List, Dict, Optional
 from dotenv import load_dotenv
 from fetch_tv_program import TVProgramFetcher
+from epg_enrich import EpgEnricher
 from oscars_lookup import OscarLookup
 from storage import get_storage_provider
 
@@ -29,6 +30,7 @@ class ActiveChannelFetcher:
         self.channels_file = channels_file
         self.storage = storage_provider or get_storage_provider()
         self.fetcher = TVProgramFetcher()
+        self.epg_enricher = EpgEnricher()
         self.oscar_lookup = OscarLookup(storage_provider=self.storage)
         self.channels = self._load_channels()
         self.ai_validate = ai_validate
@@ -103,6 +105,10 @@ class ActiveChannelFetcher:
 
             programs = self.fetcher.fetch_programs(channel=channel_id, date_path=date_path)
 
+            # Best-effort: fill missing descriptions (year, country, cast) from the
+            # XMLTV feed before Oscar matching. Never fails the fetch.
+            epg_enriched = self.epg_enricher.enrich(channel_id, programs, target_date)
+
             if programs and self.oscar_lookup.enabled:
                 for program in programs:
                     match_info = self.oscar_lookup.annotate_program(
@@ -143,7 +149,8 @@ class ActiveChannelFetcher:
                     'count': len(programs)
                 }
                 result['metadata']['channels_with_programs'] += 1
-                print(f"✓ ({len(programs)} programs)")
+                epg_note = f", {epg_enriched} enriched from EPG" if epg_enriched else ""
+                print(f"✓ ({len(programs)} programs{epg_note})")
             else:
                 print("✗ (no programs)")
 
