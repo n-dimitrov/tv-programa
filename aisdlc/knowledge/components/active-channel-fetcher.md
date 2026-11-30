@@ -21,7 +21,7 @@ Orchestrates the full program fetch pipeline: loads active channels, fetches pro
 - `oscars_lookup.py` — Oscar annotation
 - `epg_enrich.py` — best-effort description enrichment before Oscar matching
 - `storage.py` — channel config, validation results, blacklist
-- External: AI API (configurable via env vars) — match validation
+- External: AI API — match validation; `AI_PROVIDER=openrouter` (default, OpenAI-compatible endpoint) or `AI_PROVIDER=anthropic` (Anthropic Messages API via the `anthropic` SDK)
 
 **Depended on by:**
 - `app.py` — `POST /api/fetch` endpoint

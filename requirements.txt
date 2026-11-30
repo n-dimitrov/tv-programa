@@ -6,3 +6,4 @@ python-multipart
 pydantic
 python-dotenv
 firebase-admin
+anthropic

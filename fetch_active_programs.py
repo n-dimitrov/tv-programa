@@ -7,6 +7,7 @@ Fetches yesterday's programs and generates a consolidated JSON file
 import json
 import os
 import sys
+import anthropic
 import requests
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -21,6 +22,21 @@ from storage import get_storage_provider
 # In production (Cloud Run), environment variables are set via deployment script
 # override=False means existing env vars (from Cloud Run) take precedence
 load_dotenv(".env.local", override=False)
+
+AI_SYSTEM_PROMPT = "You are a validation assistant. Return ONLY valid JSON arrays with no additional text."
+
+# Used when AI_PROVIDER=anthropic and ANTHROPIC_MODEL is not set
+DEFAULT_ANTHROPIC_MODEL = "claude-opus-5-5"
+
+# Models that can decline a request with stop_reason "refusal" and support the
+# server-side fallback, which re-runs a declined request on another Claude model.
+ANTHROPIC_FALLBACK_MODELS = {
+    "claude-fable-5-2",
+    "claude-fable-5-1",
+    "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-sonnet-5-5",
+}
 
 
 class ActiveChannelFetcher:
@@ -228,6 +244,99 @@ class ActiveChannelFetcher:
             return False
 
     def _call_ai_api(self, user_prompt: str) -> Optional[str]:
+        """
+        Call the configured AI provider and return the response text.
+
+        AI_PROVIDER=openrouter (default) uses an OpenAI-compatible endpoint;
+        AI_PROVIDER=anthropic uses the Anthropic Messages API.
+        """
+        provider = (os.getenv("AI_PROVIDER") or "openrouter").strip().lower()
+        if provider == "anthropic":
+            return self._call_anthropic_api(user_prompt)
+        if provider == "openrouter":
+            return self._call_openrouter_api(user_prompt)
+        print(f"ERROR: Unknown AI_PROVIDER '{provider}' (expected 'openrouter' or 'anthropic')")
+        return None
+
+    def _call_anthropic_api(self, user_prompt: str) -> Optional[str]:
+        """Call the Anthropic Messages API and return the response text"""
+        ai_model = os.getenv("ANTHROPIC_MODEL") or DEFAULT_ANTHROPIC_MODEL
+
+        if not os.getenv("ANTHROPIC_API_KEY"):
+            print("ERROR: ANTHROPIC_API_KEY not set in environment variables")
+            return None
+
+        print(f"\n{'='*60}")
+        print(f"DEBUG: AI API Call (Anthropic)")
+        print(f"{'='*60}")
+        print(f"Model: {ai_model}")
+        print(f"Prompt length: {len(user_prompt)} chars")
+        print(f"{'='*60}\n")
+
+        request = {
+            "model": ai_model,
+            "max_tokens": 16000,
+            "system": AI_SYSTEM_PROMPT,
+            "messages": [{"role": "user", "content": user_prompt}],
+        }
+
+        try:
+            # Credentials come from ANTHROPIC_API_KEY. One retry keeps the worst
+            # case inside the Cloud Run request timeout.
+            client = anthropic.Anthropic(timeout=120.0, max_retries=1)
+
+            if ai_model in ANTHROPIC_FALLBACK_MODELS:
+                response = client.beta.messages.create(
+                    betas=["server-side-fallback-2026-07-01"],
+                    fallbacks="default",
+                    **request,
+                )
+            else:
+                response = client.messages.create(**request)
+
+            usage = response.usage
+            self._last_usage = {
+                "prompt_tokens": usage.input_tokens,
+                "completion_tokens": usage.output_tokens,
+                "total_tokens": usage.input_tokens + usage.output_tokens,
+            }
+            print(f"Response model: {response.model}  stop_reason: {response.stop_reason}")
+            print(f"Tokens: input={usage.input_tokens} output={usage.output_tokens}")
+
+            if response.stop_reason == "refusal":
+                print("ERROR: Anthropic API declined the request (stop_reason: refusal)")
+                return None
+            if response.stop_reason == "max_tokens":
+                print("ERROR: Anthropic API response was cut off at max_tokens")
+                return None
+
+            ai_text = "".join(block.text for block in response.content if block.type == "text")
+            if not ai_text:
+                print("ERROR: No response text in Anthropic API response")
+                return None
+
+            print(f"DEBUG: Extracted AI text length: {len(ai_text)} chars")
+            print(f"DEBUG: AI text preview (first 500 chars):\n{ai_text[:500]}\n")
+            return ai_text
+
+        except anthropic.AuthenticationError:
+            print("ERROR: Anthropic API rejected the credentials (check ANTHROPIC_API_KEY)")
+            return None
+        except anthropic.RateLimitError as e:
+            print(f"ERROR: Anthropic API rate limited: {e.message}")
+            return None
+        except anthropic.APIStatusError as e:
+            print(f"ERROR: Anthropic API request failed ({e.status_code}): {e.message}")
+            return None
+        except anthropic.APIConnectionError as e:
+            print(f"ERROR: Anthropic API connection failed: {e}")
+            return None
+        except Exception as e:
+            # AI validation is optional — never let it fail the fetch
+            print(f"ERROR: Anthropic API call failed: {e}")
+            return None
+
+    def _call_openrouter_api(self, user_prompt: str) -> Optional[str]:
         """Call the AI API (OpenRouter, OpenAI-compatible) and return the response text"""
         api_url = os.getenv("AI_API_URL", "https://openrouter.ai/api/v1/chat/completions")
         ai_model = os.getenv("AI_MODEL")
@@ -250,7 +359,7 @@ class ActiveChannelFetcher:
             "messages": [
                 {
                     "role": "system",
-                    "content": "You are a validation assistant. Return ONLY valid JSON arrays with no additional text.",
+                    "content": AI_SYSTEM_PROMPT,
                 },
                 {"role": "user", "content": user_prompt},
             ],
