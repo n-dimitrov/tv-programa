@@ -88,7 +88,9 @@ load_dotenv(".env.local", override=False)
 # ENVIRONMENT=local|cloud        — storage backend selection
 # GCS_BUCKET_NAME               — GCS bucket for cloud storage
 # TMDB_API_KEY                  — TMDB API for watch providers
-# AI_API_URL, AI_MODEL          — AI validation endpoint
+# AI_PROVIDER=openrouter|anthropic — AI validation provider (default openrouter)
+# AI_API_URL, AI_MODEL, OPENROUTER_API_KEY — used when AI_PROVIDER=openrouter
+# ANTHROPIC_API_KEY, ANTHROPIC_MODEL       — used when AI_PROVIDER=anthropic
 # PROGRAMS_7DAYS_CACHE_TTL      — cache TTL in seconds (default 1800)
 ```
 

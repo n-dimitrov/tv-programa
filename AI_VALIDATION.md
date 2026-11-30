@@ -55,6 +55,23 @@ AI_API_URL=https://promptquest-api-389635339946.us-central1.run.app/v1/chat
 AI_MODEL=x-ai/grok-4.1-fast
 ```
 
+### Choosing the provider
+`AI_PROVIDER` selects which API `_call_ai_api` talks to:
+
+| `AI_PROVIDER` | API | Variables |
+|---|---|---|
+| `openrouter` (default) | OpenAI-compatible chat completions | `AI_API_URL`, `AI_MODEL`, `OPENROUTER_API_KEY` |
+| `anthropic` | Anthropic Messages API (official `anthropic` SDK) | `ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` (default `claude-opus-5-5`) |
+
+```bash
+AI_PROVIDER=anthropic
+ANTHROPIC_API_KEY=sk-ant-...
+ANTHROPIC_MODEL=claude-opus-5-5   # optional; e.g. claude-sonnet-5-5, claude-haiku-5-5
+```
+
+Prompts and response parsing are the same for both providers. If the call fails
+(bad key, rate limit, refusal), the fetch still succeeds with unvalidated matches.
+
 ### Cloud Deployment
 Environment variables set via deployment script `scripts/deploy-gcp.sh`:
 - Reads from `.env.cloud`

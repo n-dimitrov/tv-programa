@@ -19,8 +19,9 @@ Orchestrates the full program fetch pipeline: loads active channels, fetches pro
 **Depends on:**
 - `fetch_tv_program.py` — scraping individual channels
 - `oscars_lookup.py` — Oscar annotation
+- `epg_enrich.py` — best-effort description enrichment before Oscar matching
 - `storage.py` — channel config, validation results, blacklist
-- External: AI API (configurable via env vars) — match validation
+- External: AI API — match validation; `AI_PROVIDER=openrouter` (default, OpenAI-compatible endpoint) or `AI_PROVIDER=anthropic` (Anthropic Messages API via the `anthropic` SDK)
 
 **Depended on by:**
 - `app.py` — `POST /api/fetch` endpoint
@@ -28,6 +29,7 @@ Orchestrates the full program fetch pipeline: loads active channels, fetches pro
 ## Key implementation notes
 
 - Iterates channels sequentially (no parallelism)
+- After scraping each channel, `EpgEnricher.enrich()` fills empty descriptions from the XMLTV feed (Cinemax channels only); it never raises and never changes titles
 - Ambiguous Oscar titles (>1 candidate) are collected during the channel loop, then sent to AI for disambiguation in a single batch call via `_resolve_ambiguous_matches()` — only `confidence: high` resolutions are accepted
 - AI validation sends all Oscar matches (including disambiguated ones) as a single prompt, expects a JSON array response
 - False positives are auto-blacklisted with graduated scoping: `scope: all` for non-movie content (TV shows, sports, news), `scope: broadcast` for wrong movie versions — determined by `red_flags` from AI validation

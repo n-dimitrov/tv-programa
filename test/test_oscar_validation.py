@@ -94,7 +94,10 @@ def main(argv: list) -> int:
     # A --model flag wins over AI_MODEL from the environment. _call_ai_api reads
     # AI_MODEL at call time, so setting it here is enough to switch models.
     if args.model:
-        os.environ["AI_MODEL"] = args.model
+        if (os.getenv("AI_PROVIDER") or "openrouter").strip().lower() == "anthropic":
+            os.environ["ANTHROPIC_MODEL"] = args.model
+        else:
+            os.environ["AI_MODEL"] = args.model
 
     fixture_path = args.fixture
     if not fixture_path.exists():
@@ -105,10 +108,17 @@ def main(argv: list) -> int:
     matches_json = build_matches_json(cases)
 
     print(f"Loaded {len(cases)} cases from {fixture_path}")
-    print(f"Model: {os.getenv('AI_MODEL')}  Endpoint: {os.getenv('AI_API_URL')}")
-    if not os.getenv("OPENROUTER_API_KEY"):
-        print("ERROR: OPENROUTER_API_KEY not set (check .env.local)")
-        return 2
+    provider = (os.getenv("AI_PROVIDER") or "openrouter").strip().lower()
+    if provider == "anthropic":
+        print(f"Provider: anthropic  Model: {os.getenv('ANTHROPIC_MODEL') or 'claude-opus-5-5'}")
+        if not os.getenv("ANTHROPIC_API_KEY"):
+            print("ERROR: ANTHROPIC_API_KEY not set (check .env.local)")
+            return 2
+    else:
+        print(f"Provider: openrouter  Model: {os.getenv('AI_MODEL')}  Endpoint: {os.getenv('AI_API_URL')}")
+        if not os.getenv("OPENROUTER_API_KEY"):
+            print("ERROR: OPENROUTER_API_KEY not set (check .env.local)")
+            return 2
 
     fetcher = ActiveChannelFetcher(ai_validate=True)
     validations = fetcher._run_ai_validation(matches_json, "VALIDATION-TEST")
