@@ -12,6 +12,9 @@ function App() {
     <div className="App">
       <header className="app-header">
         <div className="app-container">
+          <a href="/" className="app-header-logo" aria-label="7DaysTV">
+            <img src={`${process.env.PUBLIC_URL}/tv-icon.svg`} alt="" width={56} height={56} />
+          </a>
           <div className="app-header-text">
             <h1><a href="/" className="header-link">7DaysTV</a></h1>
             <p className="app-header-subtitle">Програмата за последните 7 дни</p>
