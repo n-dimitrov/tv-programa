@@ -82,4 +82,8 @@ for day in sys.argv[2:]:
 
 app.refresh_7days_aggregate()
 print("Rebuilt 7-day aggregate")
+# Keep the Cloudflare site (R2) in step with the primary storage.
+import publish_cloudflare  # noqa: E402
+if publish_cloudflare.publish_if_configured() is False:
+    failed.append("cloudflare-publish")
 sys.exit(1 if failed else 0)

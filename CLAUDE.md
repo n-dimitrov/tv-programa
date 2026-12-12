@@ -68,6 +68,8 @@ cd frontend && npm run build                 # Production build (output: fronten
 ./scripts/deploy-gcp.sh                      # Deploy to Cloud Run
 ./scripts/deploy-gcp-data.sh                 # Deploy data files to GCS
 ./scripts/archive-month.sh                   # Archive monthly program files to GCS
+./scripts/deploy-cloudflare.sh               # Deploy the read-only public site to Cloudflare (see cloudflare/README.md)
+python publish_cloudflare.py                 # Publish data + precomputed API files to Cloudflare R2
 ```
 
 ## Directory map

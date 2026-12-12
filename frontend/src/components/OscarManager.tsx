@@ -2,6 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import './OscarManager.css';
 import OscarArchiveDialog from './OscarArchiveDialog';
 import oscarLogo from '../assets/oscar-logo.png';
+import { READ_ONLY } from '../config';
 
 interface Broadcast {
   channel_id: string;
@@ -125,7 +126,7 @@ const OscarManager: React.FC = () => {
   const [isArchiveDialogOpen, setIsArchiveDialogOpen] = useState<boolean>(false);
 
   // Check if admin mode is enabled via URL parameter
-  const isAdmin = new URLSearchParams(window.location.search).get('admin') === 'true';
+  const isAdmin = !READ_ONLY && new URLSearchParams(window.location.search).get('admin') === 'true';
 
   const fetchOscarPrograms = async () => {
     try {
