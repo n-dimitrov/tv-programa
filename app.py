@@ -10,7 +10,8 @@ from typing import List, Dict, Optional
 from threading import Lock
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, File, UploadFile
+from fastapi import FastAPI, HTTPException, File, UploadFile, Request
+from fastapi.concurrency import run_in_threadpool
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from fastapi.responses import FileResponse
@@ -83,6 +84,27 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def publish_after_admin_change(request: Request, call_next):
+    """After a successful admin change, republish the read-only Cloudflare site.
+
+    No-op unless R2_BUCKET_NAME is set (never the case on Cloud Run),
+    so this only runs when the app is used locally for admin work.
+    """
+    response = await call_next(request)
+    if (
+        request.method in ("POST", "PUT", "DELETE")
+        and request.url.path.startswith("/api/")
+        and response.status_code < 400
+        and os.getenv("R2_BUCKET_NAME")
+    ):
+        try:
+            import publish_cloudflare
+            await run_in_threadpool(publish_cloudflare.publish)
+        except Exception as e:
+            print(f"✗ Cloudflare publish failed: {e}")
+    return response
 
 # Utility functions
 def build_logo_url(icon_path: str) -> str:
@@ -443,9 +465,8 @@ async def toggle_channel(channel_id: str):
 
     raise HTTPException(status_code=404, detail="Channel not found")
 
-@app.get("/api/status")
-async def get_status():
-    """Get application status (only checks last 7 days)"""
+def build_status() -> Dict:
+    """Build application status (only checks last 7 days)"""
     dates = get_last_7_days()
     available_dates = []
 
@@ -470,9 +491,13 @@ async def get_status():
         "loaded_files_count": len([d for d in available_dates if d["available"]])
     }
 
-@app.get("/api/oscars")
-async def get_oscar_programs():
-    """Get all programs with Oscar annotations from the last 7 days, grouped by movie"""
+@app.get("/api/status")
+async def get_status():
+    """Get application status (only checks last 7 days)"""
+    return build_status()
+
+def build_oscar_programs() -> Dict:
+    """Build all programs with Oscar annotations from the last 7 days, grouped by movie"""
     data = get_cached_7days()
     if not data:
         data = load_7days_aggregate()
@@ -537,9 +562,13 @@ async def get_oscar_programs():
 
     return {"programs": oscar_programs, "total": len(oscar_programs)}
 
-@app.get("/api/oscars/catalog")
-async def get_oscar_catalog():
-    """Get full Oscar movie catalog (year, English title, Bulgarian title)."""
+@app.get("/api/oscars")
+async def get_oscar_programs():
+    """Get all programs with Oscar annotations from the last 7 days, grouped by movie"""
+    return build_oscar_programs()
+
+def build_oscar_catalog() -> Dict:
+    """Build full Oscar movie catalog (year, English title, Bulgarian title)."""
     movies_data: Dict[str, Dict] = storage.read_json("data/movies-min.json") or {}
 
     programs = []
@@ -571,6 +600,11 @@ async def get_oscar_catalog():
     )
 
     return {"programs": programs, "total": len(programs)}
+
+@app.get("/api/oscars/catalog")
+async def get_oscar_catalog():
+    """Get full Oscar movie catalog (year, English title, Bulgarian title)."""
+    return build_oscar_catalog()
 
 class ExcludeRequest(BaseModel):
     title: str
@@ -943,8 +977,7 @@ async def generate_oscar_monthly_summary(year: int, month: int):
     return result
 
 
-@app.get("/api/oscars/monthly/available")
-async def get_available_monthly_summaries():
+def build_available_monthly_summaries() -> Dict:
     """List months that have Oscar summary data."""
     files = storage.list_files("data/summaries")
     months = []
@@ -957,13 +990,23 @@ async def get_available_monthly_summaries():
     return {"months": months}
 
 
-@app.get("/api/oscars/blacklist")
-async def get_oscar_blacklist():
-    """Get all blacklisted programs"""
+@app.get("/api/oscars/monthly/available")
+async def get_available_monthly_summaries():
+    """List months that have Oscar summary data."""
+    return build_available_monthly_summaries()
+
+
+def build_oscar_blacklist() -> Dict:
+    """Build the list of all blacklisted programs"""
     blacklist_file = Path("data/oscar_blacklist.json")
     data = storage.read_json(str(blacklist_file)) or {"excluded": []}
 
     return {"blacklist": data.get("excluded", []), "total": len(data.get("excluded", []))}
+
+@app.get("/api/oscars/blacklist")
+async def get_oscar_blacklist():
+    """Get all blacklisted programs"""
+    return build_oscar_blacklist()
 
 # Serve React static files and handle SPA routing
 frontend_build_dir = Path("frontend/build")

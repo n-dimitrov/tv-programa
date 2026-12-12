@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "7daystv",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-01",
+  "workers_dev": true,
+  "routes": [{ "pattern": "7daystv.app", "custom_domain": true }],
+  // The React app, built with REACT_APP_READ_ONLY=true by scripts/deploy-cloudflare.sh.
+  // The Worker runs only for /api/*; everything else is a static asset or the SPA shell.
+  "assets": {
+    "directory": "./dist",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  // Data and precomputed API responses, written by publish_cloudflare.py.
+  "r2_buckets": [{ "binding": "DATA", "bucket_name": "7daystv-data" }],
+  "observability": { "enabled": true }
+}

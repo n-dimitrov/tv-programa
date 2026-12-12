@@ -22,7 +22,9 @@ def clear_recent_blacklist(days=2, storage_type="local", blacklist_path="data/os
     """
     # Set environment variable based on storage_type
     if storage_type == "cloud":
-        os.environ["ENVIRONMENT"] = "cloud"
+        # Keep an R2 selection made by scripts/cloud-env.sh
+        if os.environ.get("ENVIRONMENT") != "r2":
+            os.environ["ENVIRONMENT"] = "cloud"
         load_dotenv(".env.local", override=False)
     else:
         os.environ["ENVIRONMENT"] = "local"

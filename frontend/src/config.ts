@@ -15,3 +15,10 @@ const getApiUrl = (): string => {
 };
 
 export const API_URL = getApiUrl();
+
+/**
+ * Read-only build flag. The public Cloudflare site is built with
+ * REACT_APP_READ_ONLY=true: it only views data, so admin pages and actions
+ * (channel management, fetching, Oscar exclusions) are left out.
+ */
+export const READ_ONLY = process.env.REACT_APP_READ_ONLY === 'true';

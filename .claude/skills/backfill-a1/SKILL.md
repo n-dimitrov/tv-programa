@@ -9,7 +9,7 @@ description: "Backfill missed TV program days (older than yesterday) into cloud 
 
 | Need | Use |
 |---|---|
-| Today / yesterday | `./scripts/fetch-to-cloud.sh [today\|yesterday\|both]` (normal scraper, runs from this machine, writes to GCS) |
+| Today / yesterday | `./scripts/fetch-to-cloud.sh [today\|yesterday\|both]` (normal scraper, runs from this machine, writes to cloud storage and publishes to Cloudflare) |
 | Any older day | This skill |
 
 The normal sources cannot go back further than yesterday (checked 2026-12-11):
@@ -24,8 +24,9 @@ director and cast per event — enough for Oscar matching and AI validation.
 
 - The user is logged in to `https://new.a1xploretv.bg` in Chrome (ask them to
   log in themselves; never enter credentials).
-- `venv/`, `.env.cloud`, gcloud application-default credentials (same as
-  `fetch-to-cloud.sh`).
+- `venv/`, `.env.cloud`, and credentials for the primary storage (same as
+  `fetch-to-cloud.sh`): gcloud application-default login while
+  `CLOUD_PRIMARY=gcs` (the default), or the `R2_*` keys once it is `r2`.
 
 ## Steps
 
@@ -42,20 +43,22 @@ director and cast per event — enough for Oscar matching and AI validation.
    events per day, and an empty `problems` list.
 4. **Load into cloud storage** (from the repo root):
    ```bash
-   set -a && source .env.cloud && set +a && export ENVIRONMENT=cloud
-   source venv/bin/activate
+   source scripts/cloud-env.sh
    python .claude/skills/backfill-a1/scripts/backfill_a1.py \
        ~/Downloads/a1-epg-<first>_<last>.json 2026-12-08 2026-12-09
    ```
    The script feeds the export through the normal pipeline
    (`ActiveChannelFetcher.fetch_all_programs` with the scraper swapped out), so
    Oscar annotation, AI validation and auto-blacklisting all run as usual. It
-   saves each day, tags it `metadata.source = "a1xploretv-backfill"`, and
-   rebuilds the 7-day aggregate.
+   saves each day, tags it `metadata.source = "a1xploretv-backfill"`,
+   rebuilds the 7-day aggregate, and publishes to the Cloudflare site (R2) when
+   `R2_BUCKET_NAME` is set. Expect a final `✓ Cloudflare publish: ...` line.
 5. **Verify.**
    - Bucket: `gcloud storage ls -l gs://tv-programa/data/programs/<date>.json`
    - Live: `https://7daystv.app/api/status` lists the dates immediately;
      `/api/programs/7days` is cached in memory and can lag up to 30 minutes.
+   - Cloudflare copy: `python scripts/compare-cloudflare.py https://7daystv.app
+     <workers.dev URL>` should report every endpoint identical.
 
 ## Things that are easy to get wrong
 

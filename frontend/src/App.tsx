@@ -3,9 +3,10 @@ import './App.css';
 import ProgramsView from './components/ProgramsView';
 import ChannelManager from './components/ChannelManager';
 import OscarManager from './components/OscarManager';
+import { READ_ONLY } from './config';
 
 function App() {
-  const isChannelsView = window.location.pathname.startsWith('/channels');
+  const isChannelsView = !READ_ONLY && window.location.pathname.startsWith('/channels');
   const isOscarsView = window.location.pathname.startsWith('/oscars');
 
   return (

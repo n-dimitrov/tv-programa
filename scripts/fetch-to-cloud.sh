@@ -1,9 +1,10 @@
 #!/bin/bash
-# Fetch TV programs on this machine and save them to Google Cloud Storage.
+# Fetch TV programs on this machine and save them to cloud storage.
 #
-# Use this while the Cloud Run fetch is blocked by the TV listing site: the
-# scrape runs from this machine's IP, but the results (daily file, blacklist,
-# 7-day aggregate) are written to the GCS bucket from .env.cloud.
+# The scrape runs from this machine's IP; the results (daily file, blacklist,
+# 7-day aggregate) are written to the primary cloud storage selected by
+# CLOUD_PRIMARY in .env.cloud (see scripts/cloud-env.sh), and then published
+# to the Cloudflare site.
 #
 # Usage: ./scripts/fetch-to-cloud.sh [today|yesterday|both]
 # Examples:
@@ -14,24 +15,12 @@
 # A day is NOT saved when the scrape returns no channels, so a failed run
 # never overwrites good data. Exit code is non-zero if any day failed.
 #
-# Requires: venv/, .env.cloud, and gcloud application-default credentials
-# (gcloud auth application-default login).
+# Requires: venv/, .env.cloud, and credentials for the primary storage
+# (gcloud application-default login for GCS, or the R2_* keys for R2).
 
 set -e
 
-cd "$(dirname "$0")/.."
-
-if [ ! -f .env.cloud ]; then
-    echo "Error: .env.cloud not found"
-    exit 1
-fi
-
-set -a
-source .env.cloud
-set +a
-export ENVIRONMENT=cloud
-
-source venv/bin/activate
+source "$(dirname "$0")/cloud-env.sh"
 
 python - "${1:-today}" <<'PY'
 import sys
@@ -57,7 +46,7 @@ summary = []
 
 for date_path, days_back in DAYS[which]:
     target_date = (today - timedelta(days=days_back)).isoformat()
-    print(f"\n{'=' * 60}\nFETCH {target_date} ({date_path}) -> gs://{app.storage.bucket_name if hasattr(app.storage, 'bucket_name') else 'cloud'}\n{'=' * 60}")
+    print(f"\n{'=' * 60}\nFETCH {target_date} ({date_path}) -> {getattr(app.storage, 'bucket_name', 'cloud')}\n{'=' * 60}")
 
     fetcher = ActiveChannelFetcher(app.CHANNELS_FILE, storage_provider=app.storage, ai_validate=True)
     data = fetcher.fetch_all_programs(date_path=date_path, target_date=target_date)
@@ -87,6 +76,11 @@ for date_path, days_back in DAYS[which]:
 if summary:
     app.refresh_7days_aggregate()
     print("\nRebuilt 7-day aggregate (the live site picks it up within 30 minutes)")
+    # Keep the Cloudflare site (R2) in step with GCS. A failure here is
+    # reported but the day stays saved in the primary storage.
+    import publish_cloudflare
+    if publish_cloudflare.publish_if_configured() is False:
+        failed.append("cloudflare-publish")
 
 print()
 for line in summary:

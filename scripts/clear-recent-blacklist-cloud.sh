@@ -1,12 +1,9 @@
 #!/bin/bash
-# Clear Oscar blacklist entries from the last N days (GOOGLE CLOUD STORAGE)
+# Clear Oscar blacklist entries from the last N days in the cloud storage,
+# then republish the Cloudflare site.
 
 DAYS=${1:-2}
 
-# Get script directory
-SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-PROJECT_DIR="$(dirname "$SCRIPT_DIR")"
+source "$(dirname "$0")/cloud-env.sh"
 
-# Run Python script with cloud storage
-cd "$PROJECT_DIR"
-python3 scripts/clear-recent-blacklist.py "$DAYS" cloud
+python scripts/clear-recent-blacklist.py "$DAYS" cloud && python publish_cloudflare.py
