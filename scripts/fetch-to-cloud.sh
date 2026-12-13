@@ -2,9 +2,9 @@
 # Fetch TV programs on this machine and save them to cloud storage.
 #
 # The scrape runs from this machine's IP; the results (daily file, blacklist,
-# 7-day aggregate) are written to the primary cloud storage selected by
-# CLOUD_PRIMARY in .env.cloud (see scripts/cloud-env.sh), and then published
-# to the Cloudflare site.
+# 7-day aggregate) are written to the Cloudflare R2 bucket (see
+# scripts/cloud-env.sh), and the precomputed API files for the public site are
+# republished.
 #
 # Usage: ./scripts/fetch-to-cloud.sh [today|yesterday|both]
 # Examples:
@@ -15,8 +15,7 @@
 # A day is NOT saved when the scrape returns no channels, so a failed run
 # never overwrites good data. Exit code is non-zero if any day failed.
 #
-# Requires: venv/, .env.cloud, and credentials for the primary storage
-# (gcloud application-default login for GCS, or the R2_* keys for R2).
+# Requires: venv/ and .env.cloud with the R2_* keys.
 
 set -e
 
@@ -26,7 +25,7 @@ python - "${1:-today}" <<'PY'
 import sys
 from datetime import datetime, timedelta
 
-import app  # picks up ENVIRONMENT=cloud -> GCS storage
+import app  # picks up ENVIRONMENT=r2 -> R2 storage
 from fetch_active_programs import ActiveChannelFetcher
 
 DAYS = {
@@ -76,8 +75,8 @@ for date_path, days_back in DAYS[which]:
 if summary:
     app.refresh_7days_aggregate()
     print("\nRebuilt 7-day aggregate (the live site picks it up within 30 minutes)")
-    # Keep the Cloudflare site (R2) in step with GCS. A failure here is
-    # reported but the day stays saved in the primary storage.
+    # Republish the precomputed API files. A failure here is reported but
+    # the day stays saved in storage.
     import publish_cloudflare
     if publish_cloudflare.publish_if_configured() is False:
         failed.append("cloudflare-publish")

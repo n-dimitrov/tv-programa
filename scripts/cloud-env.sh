@@ -2,10 +2,7 @@
 #   source "$(dirname "$0")/cloud-env.sh"
 #
 # Moves to the repo root, loads .env.cloud, activates the venv and selects the
-# primary storage (the master copy of the data):
-#   CLOUD_PRIMARY=gcs (default)  Google Cloud Storage; R2 gets a copy after each change
-#   CLOUD_PRIMARY=r2             Cloudflare R2 directly (needs the R2_* keys and boto3)
-# Set CLOUD_PRIMARY in .env.cloud.
+# Cloudflare R2 bucket as storage (needs the R2_* keys in .env.cloud and boto3).
 
 cd "$(dirname "${BASH_SOURCE[0]:-$0}")/.."
 
@@ -18,10 +15,6 @@ set -a
 source .env.cloud
 set +a
 
-case "${CLOUD_PRIMARY:-gcs}" in
-    gcs) export ENVIRONMENT=cloud ;;
-    r2)  export ENVIRONMENT=r2 ;;
-    *)   echo "Error: CLOUD_PRIMARY must be gcs or r2 (got '${CLOUD_PRIMARY}')"; exit 1 ;;
-esac
+export ENVIRONMENT=r2
 
 source venv/bin/activate

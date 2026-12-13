@@ -10,12 +10,12 @@ A full-stack application to manage and display TV programs for Bulgarian TV chan
 - ⚙️ **Channel Management**: Edit active/inactive status for all channels
 - 🎨 **Modern UI**: Responsive design with beautiful styling
 - 🔍 **Search & Filter**: Quickly find channels and programs
-- 💾 **Storage Flexibility**: Supports both local filesystem and Google Cloud Storage
+- 💾 **Storage Flexibility**: Supports both local filesystem and Cloudflare R2
 - 🏆 **Oscar Integration**: Automatic detection and annotation of Oscar-winning/nominated movies
 - 🎬 **Movie Details**: Enhanced program info with posters, descriptions, and categories
 - 📺 **Streaming Providers**: Shows where to watch movies (Netflix, HBO, etc.) - region-specific
 - 🎯 **Smart Caching**: 30-minute cache for 7-day program data for optimal performance
-- ☁️ **Cloud Ready**: Deploy to Google Cloud Run with GCS backend
+- ☁️ **Cloud Ready**: Public read-only site on Cloudflare (static assets + R2 + Worker)
 
 ## Project Structure
 
@@ -35,7 +35,7 @@ tv-programa/
 │   └── oscars-min.json         # Oscar winners/nominees data
 ├── scripts/
 │   ├── run-local.sh            # Local development script
-│   └── deploy-gcp.sh           # Google Cloud deployment script
+│   └── deploy-cloudflare.sh    # Deploy the public site to Cloudflare
 └── frontend/                   # React application
     ├── src/
     │   ├── App.tsx
@@ -240,11 +240,12 @@ TMDB_API_KEY=your_api_key       # Optional: for streaming providers
 TMDB_WATCH_REGION=BG            # Region for streaming availability
 ```
 
-For cloud deployment, create `.env.cloud`:
+For the cloud data, create `.env.cloud`:
 ```bash
-ENVIRONMENT=cloud
-GOOGLE_CLOUD_PROJECT=your-project-id
-GCS_BUCKET_NAME=your-bucket-name
+R2_BUCKET_NAME=your-bucket-name
+R2_ACCOUNT_ID=your-account-id
+R2_ACCESS_KEY_ID=your-key-id
+R2_SECRET_ACCESS_KEY=your-secret
 TMDB_API_KEY=your_api_key
 TMDB_WATCH_REGION=BG
 ```
@@ -295,16 +296,15 @@ These files are included and automatically used if present.
 
 ### Optional
 - **TMDB API Key**: For streaming provider information ([Get free key](https://www.themoviedb.org/settings/api))
-- **Google Cloud Account**: For cloud deployment with GCS
-- **Docker**: For containerized deployment
+- **Cloudflare Account**: For the public site (free plan)
 
 ## Cloud Deployment
 
-See [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md) for detailed instructions on deploying to Google Cloud Run with Cloud Storage.
+The public site runs on Cloudflare and is read-only; fetching and admin run locally and publish to it. See [cloudflare/README.md](cloudflare/README.md).
 
 Quick deploy:
 ```bash
-./scripts/deploy-gcp.sh
+./scripts/deploy-cloudflare.sh
 ```
 
 ## Documentation
@@ -312,7 +312,7 @@ Quick deploy:
 - **[Getting Started](docs/GETTING_STARTED.md)**: Quick start guide
 - **[Common Tasks](docs/COMMON_TASKS.md)**: Frequent operations
 - **[Architecture](docs/ARCHITECTURE.md)**: System design overview
-- **[Cloud Deployment](CLOUD_DEPLOYMENT.md)**: GCP deployment guide
+- **[Cloud Deployment](cloudflare/README.md)**: Cloudflare deployment guide
 
 ## Future Enhancements
 

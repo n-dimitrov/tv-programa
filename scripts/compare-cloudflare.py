@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Compare the read API of two deployments (e.g. Cloud Run vs Cloudflare).
+"""Compare the read API of two deployments (e.g. a local run vs the Cloudflare site).
 
 Usage: python scripts/compare-cloudflare.py <reference-url> <candidate-url>
 Example:
-    python scripts/compare-cloudflare.py https://7daystv.app https://7daystv.<account>.workers.dev
+    python scripts/compare-cloudflare.py http://localhost:8000 https://7daystv.app
 
 Each endpoint is fetched from both and compared as parsed JSON. /api/status is
 a snapshot on Cloudflare (written at publish time), so only its date list and
