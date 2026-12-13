@@ -1,6 +1,6 @@
 #!/bin/bash
 # Clear Oscar blacklist entries from the last N days
-# Works with both local filesystem and Google Cloud Storage
+# Works with both local filesystem and the Cloudflare R2 bucket
 
 DAYS=${1:-2}
 

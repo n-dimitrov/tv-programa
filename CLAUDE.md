@@ -1,13 +1,13 @@
 # 7DaysTV
 
-A full-stack Bulgarian TV program aggregator that scrapes daily schedules from a TV listing site, annotates movies with Oscar winner/nominee data from a curated database, validates matches via an external AI API, and presents everything through a React SPA. Deployed to Google Cloud Run with GCS for persistent storage.
+A full-stack Bulgarian TV program aggregator that scrapes daily schedules from a TV listing site, annotates movies with Oscar winner/nominee data from a curated database, validates matches via an external AI API, and presents everything through a React SPA. The public site is a read-only build on Cloudflare (static assets + R2 + a Worker); fetching and admin run locally.
 
 ## Quick context
 
 - **Type**: Web app (API + SPA)
 - **Stack**: Python 3.12 / FastAPI / uvicorn, React 19 / TypeScript / Create React App
-- **Database**: JSON files on local filesystem or Google Cloud Storage (no RDBMS)
-- **Deployment**: Docker → Google Cloud Run, GCS bucket for data
+- **Database**: JSON files on local filesystem or Cloudflare R2 (no RDBMS)
+- **Deployment**: Cloudflare — read-only SPA on Workers Static Assets, precomputed API JSON in R2 served by a Worker (`cloudflare/`). Fetching and admin run locally and publish to R2
 - **Repo structure**: Single service — flat Python backend + `frontend/` React SPA
 - **Phase**: Active development
 
@@ -37,7 +37,7 @@ A full-stack Bulgarian TV program aggregator that scrapes daily schedules from a
 
 ## Key facts
 
-1. Storage is selected at startup via `ENVIRONMENT=local|cloud` env var; always use `storage.*` methods — never read/write files directly
+1. Storage is selected at startup via `ENVIRONMENT=local|r2` env var (`cloud` = legacy GCS provider, no longer used); always use `storage.*` methods — never read/write files directly
 2. Programs are NEVER deleted from storage — `cleanup_old_programs()` is an intentional no-op; old files stay but are filtered out at load time
 3. Oscar matching skips ambiguous titles — if `>1 movie_id` matches a normalized title, no annotation is added (see `_find_movie_id`)
 4. AI validation auto-blacklists false positives with `scope: broadcast` — this happens in-memory during fetch, before data is persisted
@@ -65,9 +65,9 @@ A full-stack Bulgarian TV program aggregator that scrapes daily schedules from a
 source venv/bin/activate && python app.py   # Start backend (port 8000)
 cd frontend && npm start                     # Start frontend dev server (port 3000)
 cd frontend && npm run build                 # Production build (output: frontend/build/)
-./scripts/deploy-gcp.sh                      # Deploy to Cloud Run
-./scripts/deploy-gcp-data.sh                 # Deploy data files to GCS
-./scripts/archive-month.sh                   # Archive monthly program files to GCS
+./scripts/fetch-to-cloud.sh                  # Fetch today locally, save to R2, republish the site
+./scripts/run-admin.sh                       # Run the full app locally against R2 for admin work
+./scripts/archive-month.sh                   # Archive monthly program files in R2
 ./scripts/deploy-cloudflare.sh               # Deploy the read-only public site to Cloudflare (see cloudflare/README.md)
 python publish_cloudflare.py                 # Publish data + precomputed API files to Cloudflare R2
 ```
@@ -78,7 +78,7 @@ python publish_cloudflare.py                 # Publish data + precomputed API fi
 tv-programa/
 ├── app.py                  # FastAPI server — all API endpoints, caching, SPA serving
 ├── auth.py                 # Firebase auth helper (not yet wired in)
-├── storage.py              # Storage abstraction (local filesystem / GCS)
+├── storage.py              # Storage abstraction (local filesystem / R2 / legacy GCS)
 ├── oscars_lookup.py        # Oscar title matching, blacklist, TMDB watch providers
 ├── fetch_tv_program.py     # HTML scraper for TV schedule site
 ├── fetch_active_programs.py # Orchestrator: all channels + AI validation
