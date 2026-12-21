@@ -33,6 +33,25 @@ All cloud scripts load `scripts/cloud-env.sh`, which reads `.env.cloud`.
 Each of these publishes to R2 when it changes data, so the public site follows
 within about a minute.
 
+## Daily schedule
+
+`./scripts/install-scheduler.sh` installs a launchd agent (`app.7daystv.fetch`)
+on this Mac. It runs `scripts/scheduled-fetch.sh` every day at 07:00, and at
+login if that day's fetch has not succeeded yet. The run fetches today (and
+yesterday when its file is missing), retries twice on failure, and emails the
+result.
+
+| Task | Command |
+|---|---|
+| Run it now | `./scripts/scheduled-fetch.sh --force` (without `--force` a day that already succeeded is skipped) |
+| Read the log | `~/Library/Logs/7daystv/fetch-YYYY-MM-DD.log` |
+| Remove | `./scripts/uninstall-scheduler.sh` |
+
+Email needs `SMTP_USER` and `SMTP_APP_PASSWORD` (a Google app password) in
+`.env.mail` in the repo root; `MAIL_TO` is optional and defaults to
+`SMTP_USER`. The email is sent after the fetch has finished and saved, and a
+missing file, wrong password or network error only skips the email.
+
 ## Storage
 
 The R2 bucket is the only copy of the cloud data. `scripts/cloud-env.sh` sets

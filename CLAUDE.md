@@ -66,6 +66,7 @@ source venv/bin/activate && python app.py   # Start backend (port 8000)
 cd frontend && npm start                     # Start frontend dev server (port 3000)
 cd frontend && npm run build                 # Production build (output: frontend/build/)
 ./scripts/fetch-to-cloud.sh                  # Fetch today locally, save to R2, republish the site
+./scripts/install-scheduler.sh               # Install the daily 07:00 fetch on this Mac (launchd); logs in ~/Library/Logs/7daystv/
 ./scripts/run-admin.sh                       # Run the full app locally against R2 for admin work
 ./scripts/archive-month.sh                   # Archive monthly program files in R2
 ./scripts/deploy-cloudflare.sh               # Deploy the read-only public site to Cloudflare (see cloudflare/README.md)
