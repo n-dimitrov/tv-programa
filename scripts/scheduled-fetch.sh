@@ -3,14 +3,16 @@
 #
 # Runs scripts/fetch-to-cloud.sh for today, and for yesterday too when
 # yesterday's file is missing in storage. Retries on failure, keeps a log per
-# run, and reports the result by email (and a macOS notification on failure).
+# run. A good run sends the daily Oscar email; a failed one sends the fetch
+# report by email and shows a macOS notification.
 #
 # Usage: ./scripts/scheduled-fetch.sh [--force]
 #   --force   run even if today's fetch already succeeded or it is before 07:00
 #
 # Logs:  ~/Library/Logs/7daystv/fetch-YYYY-MM-DD.log (30 days kept)
 # Email: sent after the fetch, when SMTP_USER and SMTP_APP_PASSWORD are set in
-#        .env.mail (see scripts/send_mail.py). It can never fail the fetch.
+#        .env.mail (see scripts/oscar_mail.py and scripts/send_mail.py). It can
+#        never fail the fetch.
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$REPO" || exit 1
@@ -88,28 +90,40 @@ done
 
 if [ "$STATUS" = 0 ]; then
     echo "$TODAY" > "$STAMP"
-    RESULT="OK"
     log "=== Scheduled fetch finished OK ==="
 else
-    RESULT="FAILED"
     log "=== Scheduled fetch FAILED after $ATTEMPTS attempts ==="
     osascript -e "display notification \"Fetch failed. Log: $LOG\" with title \"7DaysTV\" sound name \"Basso\"" 2>/dev/null
 fi
 
-# Email: the per-day result lines first, then the end of the log.
-BODY="$(mktemp)"
-{
-    echo "7DaysTV scheduled fetch $TODAY: $RESULT"
-    echo "https://7daystv.app"
-    echo
-    grep -E '^(✓|✗) ([0-9]{4}-|cloudflare)' "$LOG" | tail -6
-    echo
-    echo "--- end of $LOG ---"
-    tail -40 "$LOG"
-} > "$BODY"
-# Reporting only: whatever happens here, the exit code stays the fetch result.
-venv/bin/python scripts/send_mail.py "7DaysTV fetch $RESULT - $TODAY" "$BODY" >> "$LOG" 2>&1 || true
-rm -f "$BODY"
+# Email. A good run sends the daily Oscar email (scripts/oscar_mail.py). The
+# fetch report is sent only when the fetch failed, or when the Oscar email
+# could not be built or sent. Whatever happens here, the exit code stays the
+# fetch result.
+send_report() {
+    local body
+    body="$(mktemp)"
+    {
+        echo "7DaysTV scheduled fetch $TODAY: $1"
+        echo "https://7daystv.app"
+        echo
+        grep -E '^(✓|✗) ([0-9]{4}-|cloudflare)' "$LOG" | tail -6
+        echo
+        echo "--- end of $LOG ---"
+        tail -40 "$LOG"
+    } > "$body"
+    venv/bin/python scripts/send_mail.py "7DaysTV fetch $1 - $TODAY" "$body" >> "$LOG" 2>&1 || true
+    rm -f "$body"
+}
+
+if [ "$STATUS" = 0 ]; then
+    if ! (source scripts/cloud-env.sh && python scripts/oscar_mail.py) >> "$LOG" 2>&1; then
+        log "Oscar email failed - sending the fetch report instead"
+        send_report "OK, Oscar email failed"
+    fi
+else
+    send_report "FAILED"
+fi
 
 find "$LOG_DIR" -name 'fetch-*.log' -mtime +30 -delete 2>/dev/null
 
