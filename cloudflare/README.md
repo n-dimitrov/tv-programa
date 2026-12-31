@@ -35,15 +35,26 @@ within about a minute.
 
 ## Daily schedule
 
-`./scripts/install-scheduler.sh` installs a launchd agent (`app.7daystv.fetch`)
-on this Mac. It runs `scripts/scheduled-fetch.sh` every day at 07:00, and at
-login if that day's fetch has not succeeded yet. The run fetches today (and
-yesterday when its file is missing), retries twice on failure, and emails the
-result.
+`./scripts/install-scheduler.sh` installs the job `7daystv-fetch` in the local
+scheduler on this Mac (the `schedule` command from `~/d/develop/sched`, which
+runs jobs through launchd; `schedule ui` opens its web page). The job runs
+`scripts/scheduled-fetch.sh` every day at 07:00 (on wake when the Mac is asleep
+then; a day the Mac is switched off at 07:00 is skipped). The run fetches today (and
+yesterday when its file is missing) and retries twice on failure.
+
+After a good run it sends the daily Oscar email (`scripts/oscar_mail.py`):
+today's Oscar films, where each can be streamed, and which of them are in the
+OscarEight list and already watched. Watched status comes from the OscarEight
+helper of the `oscareight` skill (`~/.claude/skills/oscareight`, linked once
+with its `login` command; another path goes in `OSCAREIGHT_CLI`). Without it
+the email is one list with no watched status. The fetch report email is sent
+only when the fetch failed or the Oscar email could not be sent.
 
 | Task | Command |
 |---|---|
 | Run it now | `./scripts/scheduled-fetch.sh --force` (without `--force` a day that already succeeded is skipped) |
+| See status, last and next run | `schedule` |
+| Preview the Oscar email | `source scripts/cloud-env.sh && python scripts/oscar_mail.py --out /tmp/oscar.html` (sends nothing; `--date YYYY-MM-DD` for another day) |
 | Read the log | `~/Library/Logs/7daystv/fetch-YYYY-MM-DD.log` |
 | Remove | `./scripts/uninstall-scheduler.sh` |
 
